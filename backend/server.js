@@ -25,6 +25,8 @@ const healthRouter = require("./routes/health");
 const patientsRouter = require("./routes/patients");
 
 const app = express();
+// Behind Railway's proxy, so rate limits apply per visitor rather than to everyone at once.
+if (process.env.RAILWAY_ENVIRONMENT_ID) app.set("trust proxy", 1);
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === "production";
 const FRONTEND_DIST_DIR = path.resolve(__dirname, "..", "frontend", "dist");
