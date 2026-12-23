@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const { pool } = require("./db");
 
 const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -64,11 +65,20 @@ function verifyToken(token) {
     }
 }
 
-function attachUser(req, _res, next) {
+// The role is read from the database so that an admin's role change applies to tokens already issued.
+async function attachUser(req, _res, next) {
     const header = req.headers.authorization || "";
     const match = header.match(/^Bearer\s+(.+)$/i);
-    req.user = match ? verifyToken(match[1]) : null;
-    next();
+    const payload = match ? verifyToken(match[1]) : null;
+    req.user = null;
+    if (!payload) return next();
+    try {
+        const [rows] = await pool.query("SELECT role FROM users WHERE user_id = ?", [payload.user_id]);
+        if (rows.length) req.user = { ...payload, role: rows[0].role };
+        next();
+    } catch (err) {
+        next(err);
+    }
 }
 
 function requireAuth(allowedRoles = null) {

@@ -50,7 +50,7 @@ export default function StaffPage() {
         document.title = "Staff Dashboard - Gram Arogya";
     }, []);
 
-    const loadRequests = useCallback(async (status = reqFilter) => {
+    const loadRequests = useCallback(async (status) => {
         setLoadingRequests(true);
         try {
             const qs = new URLSearchParams({ scope: "staff" });
@@ -63,7 +63,7 @@ export default function StaffPage() {
         } finally {
             setLoadingRequests(false);
         }
-    }, [reqFilter]);
+    }, []);
 
     const loadClinics = useCallback(async () => {
         try {
@@ -87,7 +87,7 @@ export default function StaffPage() {
         }
     }, []);
 
-    const loadSlots = useCallback(async (fDoc = slotFilterDoc, fDate = slotFilterDate) => {
+    const loadSlots = useCallback(async (fDoc, fDate) => {
         setLoadingSlots(true);
         try {
             const qs = new URLSearchParams({ all: "1" });
@@ -101,7 +101,7 @@ export default function StaffPage() {
         } finally {
             setLoadingSlots(false);
         }
-    }, [slotFilterDoc, slotFilterDate]);
+    }, []);
 
     useEffect(() => {
         Promise.all([loadClinics(), loadDoctors(), loadRequests("Pending"), loadSlots("", "")]);

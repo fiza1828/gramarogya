@@ -10,7 +10,9 @@ const validateDoctorBody = validateBody((body) => {
     const doctor_name = String(body.doctor_name || body.name || "").trim();
     const specialization = String(body.specialization || "").trim();
     const experience = Number(body.experience ?? 0);
-    const availability_status = body.availability_status === "Unavailable" ? "Unavailable" : "Available";
+    const availability_status = ["Available", "Unavailable"].includes(body.availability_status)
+        ? body.availability_status
+        : null;
 
     if (!Number.isInteger(clinic_id) || clinic_id <= 0 || doctor_name.length < 3 || !specialization) {
         return { error: "Valid clinic_id, doctor_name (min 3 chars) and specialization are required." };
@@ -58,7 +60,7 @@ router.post("/", requireAuth(["Clinic Staff", "Admin"]), validateDoctorBody, asy
 
         const [result] = await pool.query(
             "INSERT INTO doctors (clinic_id, doctor_name, specialization, experience, availability_status) VALUES (?, ?, ?, ?, ?)",
-            [clinic_id, doctor_name, specialization, experience, availability_status]
+            [clinic_id, doctor_name, specialization, experience, availability_status || "Available"]
         );
         const [rows] = await pool.query("SELECT * FROM doctors WHERE doctor_id = ?", [result.insertId]);
         res.status(201).json({ ...rows[0], name: rows[0].doctor_name });
@@ -85,12 +87,14 @@ router.put(
             const { clinic_id, doctor_name, specialization, experience, availability_status } = req.validatedBody;
 
             const [result] = await pool.query(
-                "UPDATE doctors SET clinic_id = ?, doctor_name = ?, specialization = ?, experience = ?, availability_status = ? WHERE doctor_id = ?",
+                "UPDATE doctors SET clinic_id = ?, doctor_name = ?, specialization = ?, experience = ?, availability_status = COALESCE(?, availability_status) WHERE doctor_id = ?",
                 [clinic_id, doctor_name, specialization, experience, availability_status, doctorId]
             );
             if (!result.affectedRows) {
                 return res.status(404).json({ error: "Doctor not found." });
             }
+            // Open slots move with the doctor; booked ones stay with their appointment's clinic.
+            await pool.query("UPDATE time_slots SET clinic_id = ? WHERE doctor_id = ? AND status = 'Free'", [clinic_id, doctorId]);
             const [rows] = await pool.query("SELECT * FROM doctors WHERE doctor_id = ?", [doctorId]);
             res.json({ ...rows[0], name: rows[0].doctor_name });
         } catch (err) {
