@@ -25,8 +25,9 @@ const healthRouter = require("./routes/health");
 const patientsRouter = require("./routes/patients");
 
 const app = express();
+// Behind a hosting proxy: take the client IP from X-Forwarded-For so rate limits are per visitor.
+app.set("trust proxy", 1);
 const PORT = Number(process.env.PORT || 3000);
-const IS_PROD = process.env.NODE_ENV === "production";
 const FRONTEND_DIST_DIR = path.resolve(__dirname, "..", "frontend", "dist");
 
 function parseCorsOrigin(raw) {
@@ -67,8 +68,6 @@ app.use("/api", apiLimiter);
 app.use("/api/auth/login", authLimiter);
 app.use("/api/auth/register", authLimiter);
 
-app.use(attachUser);
-
 // Health check
 app.get("/api/ping", async (_req, res) => {
     try {
@@ -80,6 +79,7 @@ app.get("/api/ping", async (_req, res) => {
 });
 
 // API routes
+app.use("/api", attachUser);
 app.use("/api/clinics", clinicsRouter);
 app.use("/api/doctors", doctorsRouter);
 app.use("/api/slots", slotsRouter);
@@ -93,8 +93,8 @@ app.use("/api", (_req, res) => {
     res.status(404).json({ error: "API endpoint not found." });
 });
 
-// Production: serve built React SPA from frontend/dist
-if (IS_PROD && fs.existsSync(FRONTEND_DIST_DIR)) {
+// Serve the built React SPA from frontend/dist when it exists
+if (fs.existsSync(FRONTEND_DIST_DIR)) {
     app.use(express.static(FRONTEND_DIST_DIR));
     app.get("*", (req, res, next) => {
         if (req.path.startsWith("/api")) return next();
@@ -107,10 +107,13 @@ app.use((err, _req, res, _next) => {
     if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
         return res.status(400).json({ error: "Invalid JSON request body." });
     }
+    if (err.code === "ER_DATA_TOO_LONG") {
+        return res.status(400).json({ error: "One of the fields is too long." });
+    }
     console.error("API Error:", err);
-    res.status(err.status || 500).json({
-        error: err.message || "Internal server error"
-    });
+    const status = err.status || 500;
+    // Database and other internal messages stay in the log.
+    res.status(status).json({ error: status < 500 ? err.message : "Internal server error" });
 });
 
 if (require.main === module) {

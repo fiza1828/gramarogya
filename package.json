@@ -1,0 +1,12 @@
+{
+  "name": "gram-arogya",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "npm ci --prefix backend && npm ci --prefix frontend --include=dev && npm run build --prefix frontend",
+    "db:init": "node backend/scripts/init-db.js",
+    "start": "node backend/server.js"
+  }
+}

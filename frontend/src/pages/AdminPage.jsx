@@ -148,7 +148,12 @@ export default function AdminPage() {
         const address = clAddress.trim();
         const district = clDistrict.trim();
         const addrParts = address.split(",").map((s) => s.trim()).filter(Boolean);
-        const location = addrParts.length ? addrParts[addrParts.length - 1] : district;
+        const existing = clinics.find((c) => String(c.clinic_id) === clId);
+        // Keep the city of a clinic whose address was not edited.
+        const location =
+            existing && existing.address === address
+                ? existing.location
+                : addrParts.length ? addrParts[addrParts.length - 1] : district;
 
         const payload = {
             clinic_name: clName.trim(),

@@ -78,8 +78,9 @@ const validateReschedule = validateBody((body) => {
 router.post("/", validateCreateAppointment, async (req, res, next) => {
     const { clinicId, doctorId, slotId, appointmentDate, patientName, mobileNumber, reason } = req.validatedBody;
 
-    const conn = await pool.getConnection();
+    let conn;
     try {
+        conn = await pool.getConnection();
         await conn.beginTransaction();
 
         const [slotRows] = await conn.query(
@@ -155,10 +156,10 @@ router.post("/", validateCreateAppointment, async (req, res, next) => {
             status: "Pending"
         });
     } catch (err) {
-        await conn.rollback();
+        await conn?.rollback().catch(() => {});
         next(err);
     } finally {
-        conn.release();
+        conn?.release();
     }
 });
 
@@ -248,8 +249,9 @@ router.patch(
             return res.status(403).json({ error: "Only Clinic Staff or Admin can approve or reject appointments." });
         }
 
-        const conn = await pool.getConnection();
+        let conn;
         try {
+            conn = await pool.getConnection();
             await conn.beginTransaction();
 
             const [rows] = await conn.query(
@@ -302,10 +304,10 @@ router.patch(
             await conn.commit();
             res.json({ appointment_id: apptId, status: newStatus, staff_reason: staffReason });
         } catch (err) {
-            await conn.rollback();
+            await conn?.rollback().catch(() => {});
             next(err);
         } finally {
-            conn.release();
+            conn?.release();
         }
     }
 );
@@ -320,8 +322,9 @@ router.patch(
         const apptId = req.params.id;
         const { newSlotId } = req.validatedBody;
 
-        const conn = await pool.getConnection();
+        let conn;
         try {
+            conn = await pool.getConnection();
             await conn.beginTransaction();
 
             const [apptRows] = await conn.query(
@@ -375,10 +378,10 @@ router.patch(
             await conn.commit();
             res.json({ appointment_id: apptId, slot_id: newSlot.slot_id, appointment_date: newSlot.appointment_date, status: "Pending" });
         } catch (err) {
-            await conn.rollback();
+            await conn?.rollback().catch(() => {});
             next(err);
         } finally {
-            conn.release();
+            conn?.release();
         }
     }
 );

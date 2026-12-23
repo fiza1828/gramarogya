@@ -5,6 +5,12 @@ const { isValidISODate, normalizeTime, validateBody, validatePositiveIntParam } 
 
 const router = express.Router();
 
+function isPastDate(isoDate) {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    return isoDate < `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 const validateSlotBody = validateBody((body) => {
     const doctor_id = Number(body.doctor_id);
     const appointment_date = String(body.appointment_date || body.date || "").trim();
@@ -13,6 +19,9 @@ const validateSlotBody = validateBody((body) => {
 
     if (!Number.isInteger(doctor_id) || doctor_id <= 0 || !isValidISODate(appointment_date) || !start_time || !end_time) {
         return { error: "Valid doctor_id, appointment_date (YYYY-MM-DD), start_time and end_time (HH:MM) are required." };
+    }
+    if (isPastDate(appointment_date)) {
+        return { error: "appointment_date cannot be in the past." };
     }
     if (end_time <= start_time) {
         return { error: "end_time must be after start_time." };
@@ -138,6 +147,10 @@ router.delete(
             }
             res.json({ deleted: true, slot_id: slotId });
         } catch (err) {
+            // A cancelled or rejected appointment still points at the slot for its history.
+            if (err.code === "ER_ROW_IS_REFERENCED_2") {
+                return res.status(409).json({ error: "This slot has appointment history and cannot be deleted." });
+            }
             next(err);
         }
     }

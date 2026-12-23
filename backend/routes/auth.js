@@ -187,7 +187,7 @@ router.patch("/profile", requireAuth(), validateProfile, async (req, res, next) 
                     age = IF(?, VALUES(age), age),
                     gender = IF(?, VALUES(gender), gender),
                     village = COALESCE(VALUES(village), village)`,
-                [req.user.user_id, age, gender, address, hasAge ? 1 : 0, hasGender ? 1 : 0]
+                [req.user.user_id, age, gender, address?.slice(0, 120) ?? null, hasAge ? 1 : 0, hasGender ? 1 : 0]
             );
         }
 
