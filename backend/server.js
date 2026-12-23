@@ -38,6 +38,9 @@ function parseCorsOrigin(raw) {
 
 const allowedOrigin = parseCorsOrigin(process.env.CORS_ORIGIN);
 
+// Behind Railway's proxy: rate-limit by the visitor's IP, not the proxy's.
+if (IS_PROD) app.set("trust proxy", 1);
+
 app.use(helmet());
 app.use(
     cors({
